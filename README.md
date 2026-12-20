@@ -23,11 +23,13 @@ ClosePaw is an open-source **agent harness for Android**. Give it a natural-lang
 This fork adds local CPU inference using [llama.cpp b12292](https://github.com/ggml-org/llama.cpp/tree/b12292), the engine revision used by [PocketPal AI](https://github.com/a-ghorbani/pocketpal-ai/tree/d09af07). ClosePaw connects its Kotlin agent directly to llama.cpp via JNI.
 
 1. Build this fork using the instructions below. Choose **Set up a local GGUF model** during onboarding, or open **Settings → LLM & Authentication → Local**.
-2. Tap **Import GGUF model** and choose a trusted, single-file instruct GGUF with an embedded chat template and tool support. Start with a small quantized model and leave enough free storage for a private copy. Models are not bundled.
+2. Open **Available**, search by model, family or quantization, and tap a model. Pick a file size and tap **Download**. Or tap **Import GGUF model** to copy a trusted, single-file instruct GGUF from your device. Choose a model with an embedded chat template and tool support.
 3. Set **Max context tokens**, **Max output tokens** and **Temperature**. Open **Sampling and runtime settings** for top K, top P, min P, repetition, frequency and presence penalties, seed, batch size and CPU threads.
 4. Tap **Use local model**, then start a **new session**. Try a low-risk task such as opening Settings. Follow the usual app approval prompts.
 
-Settings are saved separately for each imported file. The default context is 16,384 tokens, including up to 1,024 output tokens. Tool schemas and the accessibility tree can consume much of the window. Increase context only within the model's supported range and available RAM. Lower the batch size if memory is tight. Temperature zero selects greedy decoding. Seed −1 requests a random seed.
+The catalog is bundled for offline browsing. Model weights come from Hugging Face when you tap **Download**. ClosePaw checks the size, GGUF header and SHA-256 before listing the file under **On device**. Keep the app open until the download finishes. Cancelling or interrupting the app discards the partial file and a retry starts from the beginning.
+
+Settings are saved separately for each local file. The default context is 16,384 tokens or the catalog model’s limit if smaller, including up to 1,024 output tokens. Tool schemas and the accessibility tree can consume much of the window. Increase context only within the model's supported range and available RAM. Lower the batch size if memory is tight. Temperature zero selects greedy decoding. Seed −1 requests a random seed.
 
 Local GGUF sessions use the accessibility tree. Screenshot input and GPU acceleration are unavailable. Inference, including subagents and history summaries, stays local. Apps and tools can still access the internet. Small models can make mistakes or take minutes to produce an action. Review actions carefully. Restore the same model and settings to resume a local conversation.
 
@@ -136,7 +138,7 @@ High-level layers:
 Full design docs live under [`doc/main/`](doc/main/README.md). Start there for the agent loop, tool protocol contracts, and platform abstraction.
 
 > [!NOTE]
-> The Local tab supports imported GGUF models plus the existing Liquid AI Leap download option. See [local model setup](#run-a-gguf-model-on-your-phone) and [verification instructions](doc/local-gguf.md).
+> The Local tab supports GGUF downloads, file imports and the original Liquid AI Leap option. See [local model setup](#run-a-gguf-model-on-your-phone) and [verification instructions](doc/local-gguf.md).
 
 ## 🔒 Permissions & Privacy
 

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -189,6 +191,25 @@ class SettingsLlmAuthTest {
 
         compose.onNodeWithText("Local").assertExists()
         compose.onNodeWithText("Import GGUF model").assertExists()
+    }
+
+    @Test fun local_catalog_search_and_variant_choice_do_not_change_backend() {
+        var commits = 0
+        compose.setContent {
+            AuthPage(initialAuthTab = AuthMode.Local, onBackendChange = { commits++ })
+        }
+        compose.onNodeWithText("Available").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("gemma 3 1b")
+        compose.waitUntil(5000) {
+            compose.onAllNodesWithText("Gemma 3 1B").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Gemma 3 1B").performClick()
+        compose.onNodeWithText("Q5_K_M").performClick()
+        compose.onNodeWithText("Download").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("On device").performClick()
+        compose.onAllNodesWithText("Gemma 3 1B").assertCountEquals(0)
+        assertEquals(0, commits)
     }
 
     @Test fun local_deep_link_shows_import() {

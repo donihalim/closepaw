@@ -80,10 +80,47 @@ internal fun SearchableGroupedModelPicker(
         if (idx >= 0) listState.scrollToItem(idx)
     }
 
+    ModelPickerFrame(query, { query = it }, state.groups.isEmpty()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
+            state.groups.forEach { group ->
+                val expanded = group.key in state.expandedKeys
+                item(key = "header:${group.key}") {
+                    GroupHeaderRow(
+                        label = group.key,
+                        count = group.rows.size,
+                        expanded = expanded,
+                        onClick = {
+                            expandedKeys = if (expanded) expandedKeys - group.key
+                            else expandedKeys + group.key
+                        },
+                    )
+                }
+                if (expanded) {
+                    items(items = group.rows, key = { "row:${it.name}" }) { row ->
+                        PickerRow(
+                            label = row.displayName,
+                            selected = row.name == selectedName,
+                            onClick = { onSelect(row.name) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ModelPickerFrame(
+    query: String,
+    onQuery: (String) -> Unit,
+    empty: Boolean,
+    emptyMessage: String = "No models available",
+    content: @Composable () -> Unit,
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = onQuery,
             singleLine = true,
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             placeholder = { Text("Search models") },
@@ -107,9 +144,9 @@ internal fun SearchableGroupedModelPicker(
                 )
                 .clip(MaterialTheme.shapes.medium)
         ) {
-            if (state.groups.isEmpty()) {
+            if (empty) {
                 Text(
-                    text = if (state.isSearching) "No models match \"$query\"" else "No models available",
+                    text = if (query.isNotBlank()) "No models match \"$query\"" else emptyMessage,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(MaterialTheme.closePaw.spacing.cardPadding),
@@ -117,38 +154,14 @@ internal fun SearchableGroupedModelPicker(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxWidth()) {
-                    state.groups.forEach { group ->
-                        val expanded = group.key in state.expandedKeys
-                        item(key = "header:${group.key}") {
-                            GroupHeaderRow(
-                                label = group.key,
-                                count = group.rows.size,
-                                expanded = expanded,
-                                onClick = {
-                                    expandedKeys = if (expanded) expandedKeys - group.key
-                                    else expandedKeys + group.key
-                                },
-                            )
-                        }
-                        if (expanded) {
-                            items(items = group.rows, key = { "row:${it.name}" }) { row ->
-                                PickerRow(
-                                    label = row.displayName,
-                                    selected = row.name == selectedName,
-                                    onClick = { onSelect(row.name) },
-                                )
-                            }
-                        }
-                    }
-                }
+                content()
             }
         }
     }
 }
 
 @Composable
-private fun GroupHeaderRow(
+internal fun GroupHeaderRow(
     label: String,
     count: Int,
     expanded: Boolean,
@@ -159,6 +172,7 @@ private fun GroupHeaderRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = MaterialTheme.closePaw.spacing.md, vertical = 10.dp),
     ) {
@@ -182,15 +196,17 @@ private fun GroupHeaderRow(
 }
 
 @Composable
-private fun PickerRow(
+internal fun PickerRow(
     label: String,
-    selected: Boolean,
+    selected: Boolean?,
     onClick: () -> Unit,
+    detail: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // Primary selection signal is the leading check icon (left-aligned, like a
     // settled-state checklist). A faint primaryContainer tint stays as a
     // secondary cue; the previous full-fill orange row read as a hover.
-    val background = if (selected) {
+    val background = if (selected == true) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
     } else {
         MaterialTheme.colorScheme.surface
@@ -200,16 +216,15 @@ private fun PickerRow(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton,
+            .then(
+                if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick)
+                else Modifier.selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
             )
             .background(background)
             .padding(horizontal = MaterialTheme.closePaw.spacing.cardPadding, vertical = 10.dp),
     ) {
         Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            if (selected) {
+            if (selected == true) {
                 Icon(
                     imageVector = Icons.Outlined.Check,
                     contentDescription = "Selected",
@@ -219,11 +234,17 @@ private fun PickerRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Normal,
+            )
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        trailing?.invoke()
     }
 }
 
