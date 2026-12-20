@@ -108,6 +108,11 @@ android {
         }
     }
     
+    // Android's JVM test runner derives java.library.path from the test source set.
+    providers.gradleProperty("ggufHostDir").orNull?.let { dir ->
+        sourceSets.getByName("test").jniLibs.srcDir(dir)
+    }
+
     testOptions {
         animationsDisabled = true
         unitTests {
@@ -117,6 +122,9 @@ android {
                 // Default test JVM heap (512m) OOMs once the suite includes Robolectric +
                 // bundled Conscrypt/BouncyCastle + the OpenAI SDK + MockWebServer harnesses.
                 it.maxHeapSize = "2g"
+                providers.environmentVariable("CLOSEPAW_TEST_GGUF").orNull?.let { model ->
+                    it.inputs.file(model)
+                }
             }
         }
     }

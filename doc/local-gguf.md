@@ -7,9 +7,8 @@ The JVM suite exercises GGUF import, parameter validation, tool messages, local 
 ```bash
 cmake -S app/src/main/cpp -B build/gguf-host -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/gguf-host --target closepaw_gguf
-export LD_LIBRARY_PATH="$PWD/build/gguf-host:$LD_LIBRARY_PATH"
 export CLOSEPAW_TEST_GGUF=/absolute/path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf
-./gradlew :app:testDebugUnitTest --tests 'ai.closepaw.llm.GgufTest' --rerun-tasks
+./gradlew :app:testDebugUnitTest -PggufHostDir="$PWD/build/gguf-host" --tests 'ai.closepaw.llm.GgufTest'
 ```
 
 The optional test uses [Qwen2.5 0.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) with greedy sampling. It checks a short answer, streaming, a weather tool request, context overflow and cleanup. The weather tool is only a schema. The test never contacts a weather service. Run the test with a local file and keep model weights out of version control.
