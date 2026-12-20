@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(closepaw_gguf LANGUAGES C CXX)
+include(FetchContent)
+set_property(GLOBAL PROPERTY JOB_POOLS native_compile=4)
+set(CMAKE_JOB_POOL_COMPILE native_compile)
+# Unoptimized inference is impractically slow even for debug APKs.
+if(ANDROID)
+    add_compile_options(-O2 -g0)
+endif()
+
+# Same llama.cpp revision as PocketPal AI's llama.rn 0.13.0-rc.11 (b12292).
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(LLAMA_SUBPROCESS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON ON CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(llama_cpp
+    URL https://codeload.github.com/ggml-org/llama.cpp/tar.gz/af6b5243d6871923dfecbe06814bd566d9dc383b
+    URL_HASH SHA256=12d304f9b802610b2d56d45d217759052a68da266100971d73569f8b39511504)
+FetchContent_MakeAvailable(llama_cpp)
+
+add_library(closepaw_gguf SHARED gguf.cpp)
+target_compile_features(closepaw_gguf PRIVATE cxx_std_17)
+target_link_libraries(closepaw_gguf PRIVATE llama-common llama)
+if(ANDROID)
+    target_link_libraries(closepaw_gguf PRIVATE log)
+    target_link_options(closepaw_gguf PRIVATE -Wl,--exclude-libs,ALL)
+else()
+    find_package(JNI REQUIRED COMPONENTS JVM)
+    target_include_directories(closepaw_gguf PRIVATE ${JNI_INCLUDE_DIRS})
+endif()

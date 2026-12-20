@@ -32,6 +32,7 @@ import ai.closepaw.history.model.SessionInfo
 import ai.closepaw.history.model.isReloadable
 import ai.closepaw.history.storage.SessionStorage
 import ai.closepaw.llm.LFMLLMClient
+import ai.closepaw.llm.GgufClient
 import ai.closepaw.llm.LLMProvider
 import ai.closepaw.llm.LocalLLMConfig
 import ai.closepaw.llm.ModelCatalog
@@ -223,6 +224,14 @@ class MainActivity : ComponentActivity() {
                         onStartOAuth = { vm.startOAuth() },
                         onCancelOAuth = { vm.cancelOAuth() },
                         onApiKeyChanged = { vm.onApiKeyChanged(it) },
+                        onUseLocal = {
+                            vm.finish()
+                            pendingSettingsDeepLink = ai.closepaw.ui.chat.SettingsDeepLink(
+                                authTab = ai.closepaw.llm.AuthMode.Local,
+                            )
+                            showSettings = true
+                            onboardingRequired = false
+                        },
                         onValidateApiKey = { vm.validateApiKey() },
                         onRetryValidation = { vm.retryValidation() },
                         onStartDemo = { vm.startDemo() },
@@ -273,7 +282,7 @@ class MainActivity : ComponentActivity() {
                     onNewSession = {
                         coordinator.selectedSessionForReload = null
                         lifecycleScope.launch { coordinator.clearSession() }
-                        viewModel.startNewSession(settingsState.selectedModel, BuildConfig.VERSION_NAME)
+                        viewModel.startNewSession(settingsState.activeModel, BuildConfig.VERSION_NAME)
                     },
                     onOpenViewer = { openViewer(this@MainActivity) },
                     onOpenApp = { pkg ->
@@ -507,6 +516,14 @@ class MainActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
+            val running = coordinator.currentSession?.takeIf { it.state.value != SessionState.Shutdown }
+                ?.getServices()?.config?.llm
+            if (running != null && settingsState.llmBackend == LLMBackendType.LOCAL &&
+                (running.backendType != LLMBackendType.LOCAL || running.localConfig?.gguf != settingsState.localModel.gguf)
+            ) {
+                Toast.makeText(this@MainActivity, "Start a new session to use this local model.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
             // Try existing session first
             val submitResult = coordinator.submit(text)
             when (submitResult) {
@@ -663,6 +680,12 @@ class MainActivity : ComponentActivity() {
         val storage = SessionStorage(applicationContext)
         val contextFileName = storage.contextFileNameFor(selected.fileName)
         val snapshot = storage.readSnapshot(contextFileName).getOrNull() ?: return null
+        if (settingsState.llmBackend == LLMBackendType.LOCAL &&
+            (snapshot.config.llmBackendType != LLMBackendType.LOCAL.name ||
+                snapshot.config.gguf != settingsState.localModel.gguf)
+        ) {
+            error("This conversation uses different model settings. Start a new session to use your local model.")
+        }
         if (snapshot.schemaVersion != 2) return null
         if (!snapshot.checkpointState.isReloadable()) return null
 
@@ -701,7 +724,8 @@ class MainActivity : ComponentActivity() {
                 if (settingsState.llmBackend == LLMBackendType.LOCAL) {
                     LocalLLMConfig(
                             modelSlug = settingsState.localModel.modelSlug,
-                            quantizationSlug = settingsState.localModel.quantizationSlug
+                            quantizationSlug = settingsState.localModel.quantizationSlug,
+                            gguf = settingsState.localModel.gguf,
                     )
                 } else null
 
@@ -712,7 +736,7 @@ class MainActivity : ComponentActivity() {
         val sessionConfig =
                 SessionConfig(
                         approvalMode = pendingApprovalMode ?: settingsState.approvalMode,
-                        mainModel = settingsState.selectedModel,
+                        mainModel = if (localConfig != null) settingsState.localModel.id else settingsState.selectedModel,
                         debugMode = settingsState.debugMode,
                         traceEnabled = pendingTraceEnabled ?: settingsState.traceEnabled,
                         traceRunId = pendingTraceRunId,
@@ -722,7 +746,7 @@ class MainActivity : ComponentActivity() {
                                         localConfig = localConfig
                                 ),
                         perceptionConfig =
-                                when (settingsState.perceptionMode) {
+                                if (localConfig?.gguf != null) PerceptionConfig.AccessibilityOnly else when (settingsState.perceptionMode) {
                                     "screenshot_only" ->
                                             PerceptionConfig.ScreenshotOnly()
                                     "hybrid" -> PerceptionConfig.Hybrid()
@@ -747,15 +771,22 @@ class MainActivity : ComponentActivity() {
                 }
 
         if (settingsState.llmBackend == LLMBackendType.LOCAL) {
-            val localClient = session.getServices().llmClient as? LFMLLMClient
-            if (localClient == null) {
-                modelLoadingStatusHolder.update(
-                        ModelLoadingStatus.Error("Local LLM client unavailable")
-                )
-            } else {
-                localClient.loadModel { state ->
+            when (val localClient = session.getServices().llmClient) {
+                is GgufClient -> {
+                    try {
+                        localClient.loadModel()
+                        modelLoadingStatusHolder.update(ModelLoadingStatus.Ready)
+                    } catch (e: Exception) {
+                        withContext(kotlinx.coroutines.NonCancellable) {
+                            session.submit(ai.closepaw.protocol.Op.Shutdown)
+                        }
+                        throw e
+                    }
+                }
+                is LFMLLMClient -> localClient.loadModel { state ->
                     modelLoadingStatusHolder.update(state.toUiStatus())
                 }
+                else -> error("Local LLM client unavailable")
             }
         }
 

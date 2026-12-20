@@ -1,6 +1,7 @@
 package ai.closepaw.ui.settings
 
 import ai.closepaw.llm.ModelEntry
+import ai.closepaw.llm.GgufConfig
 
 /** Converts ModelEntry list to (id, displayName) pairs for dropdowns. */
 fun catalogModelOptions(entries: List<ModelEntry>): List<Pair<String, String>> =
@@ -22,8 +23,20 @@ data class LocalModelOption(
     val displayName: String,
     val modelSlug: String,
     val quantizationSlug: String,
-    val description: String
-)
+    val description: String,
+    val gguf: GgufConfig? = null,
+) {
+    companion object {
+        fun imported(config: GgufConfig) = LocalModelOption(
+            id = "gguf:" + config.file,
+            displayName = config.displayName,
+            modelSlug = config.file,
+            quantizationSlug = "GGUF",
+            description = "On-device GGUF",
+            gguf = config,
+        )
+    }
+}
 
 sealed interface ModelLoadingStatus {
     data object Idle : ModelLoadingStatus

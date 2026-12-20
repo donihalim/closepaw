@@ -19,5 +19,6 @@ data class LocalLLMConfig(
      * Optional generation options (e.g., functionCallParser, temperature).
      * When null, the SDK defaults from the model manifest are used.
      */
-    val generationOptions: GenerationOptions? = null
+    val generationOptions: GenerationOptions? = null,
+    val gguf: GgufConfig? = null,
 )

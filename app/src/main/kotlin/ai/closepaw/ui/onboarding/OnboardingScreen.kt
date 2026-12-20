@@ -39,6 +39,7 @@ fun OnboardingScreen(
     onStartOAuth: () -> Unit,
     onCancelOAuth: () -> Unit,
     onApiKeyChanged: (String) -> Unit,
+    onUseLocal: () -> Unit,
     onValidateApiKey: () -> Unit,
     onRetryValidation: () -> Unit,
     onStartDemo: () -> Unit,
@@ -123,6 +124,7 @@ fun OnboardingScreen(
                     onCancelOAuth = onCancelOAuth,
                     onContinue = onContinue,
                     onKeyChanged = onApiKeyChanged,
+                    onUseLocal = onUseLocal,
                     onValidate = onValidateApiKey,
                     onRetry = onRetryValidation
                 )

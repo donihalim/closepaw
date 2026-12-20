@@ -151,6 +151,8 @@ class ModelCatalog private constructor(private val entries: Map<String, ModelEnt
     }
 
     companion object {
+        internal fun single(entry: ModelEntry) = ModelCatalog(mapOf(entry.name to entry))
+
         private val json = Json { ignoreUnknownKeys = true }
 
         /**

@@ -19,6 +19,16 @@ class AppSettingsStoreTest {
     private lateinit var backing: MutableMap<String, Any?>
     private lateinit var context: Context
 
+    @Test fun localModelSettingsSurviveRestart() {
+        val cfg = ai.closepaw.llm.GgufConfig("model_test.gguf", temperature = 0.6f, context = 32768)
+        val option = ai.closepaw.ui.settings.LocalModelOption.imported(cfg)
+        AppSettingsStore(context).saveLocalModel(option)
+        assertThat(AppSettingsStore(context).load().localModel).isEqualTo(option)
+        val other = cfg.copy(file = "model_second.gguf", temperature = 0.1f)
+        AppSettingsStore(context).saveLocalModel(ai.closepaw.ui.settings.LocalModelOption.imported(other))
+        assertThat(AppSettingsStore(context).ggufSettings(cfg.file)).isEqualTo(cfg)
+    }
+
     @Before
     fun setUp() {
         backing = mutableMapOf()

@@ -133,7 +133,7 @@ internal fun MainActivityContent(
                 viewModel = viewModel,
                 capsuleBinding = rememberCapsuleBinding(),
                 sessions = sessions,
-                currentModel = settingsState.selectedModel,
+                currentModel = settingsState.activeModel,
                 onOpenSettings = { deepLink ->
                     pendingDeepLink = deepLink
                     onShowSettingsChange(true)
@@ -167,6 +167,7 @@ internal fun MainActivityContent(
                     onModelChange = settingsState::updateModel,
                     modelCatalog = modelCatalog,
                     selectedLocalModel = settingsState.localModel.id,
+                    gguf = settingsState.localModel.gguf,
                     onLocalModelChange = modelLoadingStatusHolder::updateLocalModel,
                     modelLoadingStatus = modelLoadingStatusHolder.status,
                     perceptionMode = settingsState.perceptionMode,

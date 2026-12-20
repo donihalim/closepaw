@@ -129,3 +129,6 @@
 -dontwarn javax.lang.model.**
 -dontwarn java.lang.reflect.AnnotatedParameterizedType
 -dontwarn java.lang.reflect.AnnotatedType
+
+# JNI entry points resolved by their class and method names.
+-keep class ai.closepaw.llm.GgufNative { *; }

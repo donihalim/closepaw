@@ -16,9 +16,11 @@ ClosePaw can read the current screen only through the Android Accessibility Serv
 
 ## What is sent to third parties
 
-ClosePaw sends screen content and task context to the LLM provider you choose, such as OpenAI, OpenRouter, or Novita, only during active task execution. This allows the provider's model to decide the next step for the task you started.
+When you select a cloud model, ClosePaw sends screen content and task context to the LLM provider you choose, such as OpenAI, OpenRouter, or Novita, only during active task execution. This allows the provider's model to decide the next step for the task you started.
 
-Examples of sent data may include visible text on the screen, app UI structure, your typed task request, and recent action history needed to continue the task. ClosePaw sends this data only so the chosen provider can process the automation request. ClosePaw does not send this information to advertising, analytics, or tracking services.
+With an imported GGUF model, ClosePaw processes the prompt and accessibility tree on your device. The model file is copied into private storage excluded from Android backup. Apps and tools used during a task may still make network requests.
+
+Examples of sent data for cloud inference may include visible text on the screen, app UI structure, your typed task request, and recent action history needed to continue the task. ClosePaw sends this data only so the chosen provider can process the automation request. ClosePaw does not send this information to advertising, analytics, or tracking services.
 
 Your API key never leaves your device except when it is used as an authentication header or credential for the LLM provider you selected. ClosePaw does not send your API key to ClosePaw developers, ClosePaw-operated servers, analytics services, or unrelated third parties.
 

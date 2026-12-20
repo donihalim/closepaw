@@ -18,6 +18,19 @@
 
 ClosePaw is an open-source **agent harness for Android**. Give it a natural-language task ("book a table for two at the ramen place near me", "summarize the new Slack threads, then mute the noisy channel") and it operates your phone like you would — via Android's accessibility service, or in the background on a virtual display (with Shizuku).
 
+## Run a GGUF model on your phone
+
+This fork adds local CPU inference using [llama.cpp b12292](https://github.com/ggml-org/llama.cpp/tree/b12292), the engine revision used by [PocketPal AI](https://github.com/a-ghorbani/pocketpal-ai/tree/d09af07). ClosePaw connects its Kotlin agent directly to llama.cpp via JNI.
+
+1. Build this fork using the instructions below. Choose **Set up a local GGUF model** during onboarding, or open **Settings → LLM & Authentication → Local**.
+2. Tap **Import GGUF model** and choose a trusted, single-file instruct GGUF with an embedded chat template and tool support. Start with a small quantized model and leave enough free storage for a private copy. Models are not bundled.
+3. Set **Max context tokens**, **Max output tokens** and **Temperature**. Open **Sampling and runtime settings** for top K, top P, min P, repetition, frequency and presence penalties, seed, batch size and CPU threads.
+4. Tap **Use local model**, then start a **new session**. Try a low-risk task such as opening Settings. Follow the usual app approval prompts.
+
+Settings are saved separately for each imported file. The default context is 16,384 tokens, including up to 1,024 output tokens. Tool schemas and the accessibility tree can consume much of the window. Increase context only within the model's supported range and available RAM. Lower the batch size if memory is tight. Temperature zero selects greedy decoding. Seed −1 requests a random seed.
+
+Local GGUF sessions use the accessibility tree. Screenshot input and GPU acceleration are unavailable. Inference, including subagents and history summaries, stays local. Apps and tools can still access the internet. Small models can make mistakes or take minutes to produce an action. Review actions carefully. Restore the same model and settings to resume a local conversation.
+
 ## ✨ Features
 
 - 🗣️ **Just say what you need.** Type or speak — *"find the cheapest AirPods Pro"*, *"summarize unread Slack threads and mute the noisy channel."* ClosePaw operates the app like you would.
@@ -71,26 +84,21 @@ ClosePaw is an open-source **agent harness for Android**. Give it a natural-lang
 ### Prerequisites
 
 - An Android device or emulator running **API 31+** (Android 12 or later)
-- An **OpenAI** or **OpenRouter** API key — or sign in with your ChatGPT account via OAuth — or any OpenAI-compatible endpoint (base URL + key) configured under *Other*
+- A local GGUF model, an **OpenAI** or **OpenRouter** API key — or sign in with your ChatGPT account via OAuth — or any OpenAI-compatible endpoint (base URL + key) configured under *Other*
 - *(Optional, for Power Tools)* [Shizuku](https://shizuku.rikka.app/) and/or [Termux from F-Droid](https://f-droid.org/packages/com.termux/)
 
 ### Install the app
 
-**Recommended — signed release APK.** Download the latest APK from [GitHub Releases](https://github.com/imoonkey/closepaw/releases) and open it on your device to install.
-
-> [!TIP]
-> **Help us ship to the Play Store sooner.** Google requires **12 closed testers active for 14 days** before we can promote to production. Become an authorized tester by joining the [closed-testing Google Group](https://groups.google.com/g/closepaw-closed-testers), then [join/install on Android](https://play.google.com/store/apps/details?id=ai.closepaw) or [join on the web](https://play.google.com/apps/testing/ai.closepaw). Please stay opted in for the full 14 days.
-
-**Or build from source.** Useful if you want to hack on it or run the latest unreleased changes.
+Build from this fork to get the Local controls. Upstream release and Play Store builds do not include these changes.
 
 ```bash
-git clone https://github.com/imoonkey/closepaw.git
+git clone https://github.com/donihalim/closepaw.git
 cd closepaw
 ./gradlew assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> Requires JDK 17 and the Android SDK.
+> Requires JDK 17, Android SDK 36, Build Tools 35.0.0, NDK 27.2.12479018 and CMake 3.22.1. The first build fetches a checksum-pinned llama.cpp archive. The default APK targets arm64-v8a and x86_64. For a phone-only build append `-Parm64Only` to the Gradle command.
 
 ### Setup
 
@@ -99,8 +107,8 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 1. Enable the **Accessibility** service so ClosePaw can read screens and dispatch taps
 2. Grant **Display over other apps** for the Smart Capsule overlay
 3. Disable **Battery optimization** so long-running tasks don't get killed
-4. Configure your **LLM** — paste an API key, **Sign in with ChatGPT/Codex**, or set up an OpenAI-compatible endpoint
-5. Run a quick **demo task** to confirm everything works end-to-end
+4. Configure your **LLM** — select local GGUF setup, paste an API key, **Sign in with ChatGPT/Codex**, or set up an OpenAI-compatible endpoint
+5. For cloud setup, run a quick **demo task** to confirm everything works end-to-end
 
 Then type a task on the home screen. The **Smart Capsule** overlay will follow the agent across apps so you can watch every step, pause, take over, or chime in from wherever you are.
 
@@ -128,7 +136,7 @@ High-level layers:
 Full design docs live under [`doc/main/`](doc/main/README.md). Start there for the agent loop, tool protocol contracts, and platform abstraction.
 
 > [!NOTE]
-> **On-device inference:** the codebase ships an `LFMLLMClient` (Liquid AI Leap SDK) path, but it's not exposed in the UI yet — on-device models are still too slow to be practically useful for a multi-turn agent loop. See [`doc/main/infra/llm.md`](doc/main/infra/llm.md).
+> The Local tab supports imported GGUF models plus the existing Liquid AI Leap download option. See [local model setup](#run-a-gguf-model-on-your-phone) and [verification instructions](doc/local-gguf.md).
 
 ## 🔒 Permissions & Privacy
 

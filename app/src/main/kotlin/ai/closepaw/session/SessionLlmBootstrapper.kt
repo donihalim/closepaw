@@ -6,6 +6,10 @@ import android.util.Log
 import ai.closepaw.auth.AuthStore
 import ai.closepaw.auth.MissingCredential
 import ai.closepaw.llm.LFMLLMClient
+import ai.closepaw.llm.GgufClient
+import ai.closepaw.llm.ApiType
+import ai.closepaw.llm.ModelEntry
+import java.io.File
 import ai.closepaw.llm.LLMClient
 import ai.closepaw.llm.LLMClientFactory
 import ai.closepaw.llm.LLMProvider
@@ -34,6 +38,12 @@ internal object SessionLlmBootstrapper {
     ): SessionLlmBootstrap {
         requireOffMainThread()
         val backend = config.llm.backendType
+        if (backend == LLMBackendType.LOCAL) {
+            val local = config.llm.localConfig ?: LocalLLMConfig()
+            val client = local.gguf?.let { GgufClient(File(context.noBackupFilesDir, "gguf"), it) }
+                ?: LFMLLMClient(context, local)
+            return localSession(config.mainModel, local, client)
+        }
         val baseCatalog = catalogRepository.catalog.value
 
         val modelCatalog = baseCatalog.withBaseUrlOverrides(baseUrlOverrides)
@@ -49,23 +59,26 @@ internal object SessionLlmBootstrapper {
                         baseUrlOverrides = baseUrlOverrides
                 )
 
-        val llmClient =
-                when (backend) {
-                    LLMBackendType.OPENAI -> {
-                        ensureRequiredCredentials(config, modelCatalog, authStore)
-                        llmClientFactory.create(config.mainModel)
-                    }
-                    LLMBackendType.LOCAL -> {
-                        val localConfig = config.llm.localConfig ?: LocalLLMConfig()
-                        LFMLLMClient(context, localConfig)
-                    }
-                }
+        ensureRequiredCredentials(config, modelCatalog, authStore)
+        val llmClient = llmClientFactory.create(config.mainModel)
 
         return SessionLlmBootstrap(
                 modelCatalog = modelCatalog,
                 llmClientFactory = llmClientFactory,
                 llmClient = llmClient
         )
+    }
+
+    // Scope the catalog and factory to the same client for turns, subagents
+    // and compaction, even when an older checkpoint contains a cloud model id.
+    internal fun localSession(name: String, local: LocalLLMConfig, client: LLMClient): SessionLlmBootstrap {
+        val entry = ModelEntry(
+            name = name, displayName = local.gguf?.displayName ?: local.modelSlug,
+            modelId = local.modelSlug, provider = LLMProvider.LOCAL_LFM, api = ApiType.CHAT,
+            supportsVision = false, contextWindow = local.gguf?.context ?: 8000,
+        )
+        val catalog = ModelCatalog.single(entry)
+        return SessionLlmBootstrap(catalog, LLMClientFactory(catalog, null, clientOverride = client), client)
     }
 
     private fun requireOffMainThread() {

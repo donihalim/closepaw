@@ -54,7 +54,7 @@ class ModelLoadingStatusHolder(
         if (warmedModelKey == model.cacheKey && status is ModelLoadingStatus.Ready) return
         cancelDownload()
         status = ModelLoadingStatus.Idle
-        startDownload(model)
+        if (model.gguf == null) startDownload(model)
     }
 
     private fun startDownload(model: LocalModelOption) {

@@ -60,10 +60,10 @@ class Compactor(
     private val model: ModelEntry,
     private val initialPrompt: String,
     private val updatePrompt: String,
-    private val staticOverheadTokens: Long = 12_000,
-    private val reserveTokens: Long = 24_000,
-    private val keepRecentTokens: Long = 20_000,
-    private val maxSummaryTokens: Long = 5_000,
+    private val staticOverheadTokens: Long = model.localBudget(12_000, 2),
+    private val reserveTokens: Long = model.localBudget(24_000, 6),
+    private val keepRecentTokens: Long = model.localBudget(20_000, 8),
+    private val maxSummaryTokens: Long = model.localBudget(5_000, 12),
     private val summaryKind: MessageKind = MessageKind.COMPACTION_SUMMARY,
 ) {
 
@@ -280,3 +280,8 @@ class Compactor(
         }
     }
 }
+
+// The cloud defaults alone exceed most phone context windows.
+private fun ModelEntry.localBudget(default: Long, divisor: Int): Long =
+    if (provider.mode == ai.closepaw.llm.AuthMode.Local) minOf(default, contextWindow.toLong() / divisor)
+    else default

@@ -8,7 +8,10 @@ licensed under the Apache License, Version 2.0 (see LICENSE).
 Third-party software
 ================================================================================
 
-A complete, machine-generated inventory of every runtime dependency and its
+Native llama.cpp and its third-party notices are included in the APK as
+assets/llama-notices.txt. See app/src/main/assets/llama-notices.txt.
+
+A machine-generated inventory of Gradle runtime dependencies and their
 license is shipped with the app and surfaced in-app under
 Settings -> Open Source Licenses. The same data is produced at build time by:
 

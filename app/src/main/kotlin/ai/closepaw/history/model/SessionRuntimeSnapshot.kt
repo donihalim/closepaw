@@ -64,6 +64,7 @@ data class ConversationConfigSnapshot(
     val llmBackendType: String = "OPENAI",
     val localModelSlug: String? = null,
     val localQuantizationSlug: String? = null,
+    val gguf: ai.closepaw.llm.GgufConfig? = null,
     val actionDelayMs: Long = 2000,
     val approvalMode: String = "SMART",
     val debugMode: Boolean = false,

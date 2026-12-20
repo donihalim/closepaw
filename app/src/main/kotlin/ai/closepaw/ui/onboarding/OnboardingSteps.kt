@@ -171,6 +171,7 @@ fun ApiKeyStepContent(
     onCancelOAuth: () -> Unit,
     onContinue: () -> Unit,
     onKeyChanged: (String) -> Unit,
+    onUseLocal: () -> Unit,
     onValidate: () -> Unit,
     onRetry: () -> Unit
 ) {
@@ -222,6 +223,12 @@ fun ApiKeyStepContent(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+
+        TextButton(
+            onClick = onUseLocal,
+            enabled = state !is ApiKeyStepState.Validating &&
+                state !is ApiKeyStepState.OAuthInProgress && state !is ApiKeyStepState.OAuthFinishing,
+        ) { Text("Set up a local GGUF model") }
 
         // Show OAuth or manual content based on auth method + provider
         if (selectedProvider == OnboardingProvider.OPENAI_API && authMethod == ApiKeyAuthMethod.OAUTH) {

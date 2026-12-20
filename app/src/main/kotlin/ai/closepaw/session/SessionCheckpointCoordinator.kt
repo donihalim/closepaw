@@ -90,6 +90,7 @@ internal fun SessionConfig.toConfigSnapshot() = ConversationConfigSnapshot(
     llmBackendType = llm.backendType.name,
     localModelSlug = llm.localConfig?.modelSlug,
     localQuantizationSlug = llm.localConfig?.quantizationSlug,
+    gguf = llm.localConfig?.gguf,
     actionDelayMs = actionDelayMs,
     approvalMode = approvalMode.name,
     debugMode = debugMode,
@@ -124,7 +125,8 @@ internal fun ConversationConfigSnapshot.toSessionConfig(): SessionConfig = Sessi
         localConfig = if (llmBackendType == LLMBackendType.LOCAL.name) {
             LocalLLMConfig(
                 modelSlug = localModelSlug ?: LocalLLMConfig().modelSlug,
-                quantizationSlug = localQuantizationSlug ?: LocalLLMConfig().quantizationSlug
+                quantizationSlug = localQuantizationSlug ?: LocalLLMConfig().quantizationSlug,
+                gguf = gguf,
             )
         } else {
             null

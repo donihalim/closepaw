@@ -1,6 +1,9 @@
 package ai.closepaw.app
 
 import android.content.Context
+import ai.closepaw.llm.GgufConfig
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import ai.closepaw.protocol.ApprovalMode
 import ai.closepaw.protocol.AppTier
 import ai.closepaw.protocol.LLMBackendType
@@ -42,6 +45,7 @@ class AppSettingsStore(private val context: Context) {
         private const val KEY_SCREENSHOT_INPUT = "screenshot_input"
         private const val KEY_PERCEPTION_MODE = "perception_mode"
         private const val KEY_LLM_BACKEND = "llm_backend"
+        private const val GGUF_PREFIX = "gguf_settings:"
         private const val KEY_LOCAL_MODEL_ID = "local_model_id"
         private const val KEY_PLATFORM_MODE = "platform_mode"
         private const val KEY_USER_APP_OVERRIDES = "user_app_overrides"
@@ -104,7 +108,9 @@ class AppSettingsStore(private val context: Context) {
 
         val localModelId = prefs.getString(KEY_LOCAL_MODEL_ID, null)
         val localModel = localModelId?.let { id ->
-            AVAILABLE_LOCAL_MODELS.find { it.id == id }
+            if (id.startsWith("gguf:")) {
+                LocalModelOption.imported(ggufSettings(id.removePrefix("gguf:")))
+            } else AVAILABLE_LOCAL_MODELS.find { it.id == id }
         } ?: DEFAULT_LOCAL_MODEL
         val platformModeName = prefs.getString(KEY_PLATFORM_MODE, DEFAULT_PLATFORM_MODE.name)
                 ?: DEFAULT_PLATFORM_MODE.name
@@ -228,7 +234,19 @@ class AppSettingsStore(private val context: Context) {
     }
 
     fun saveLocalModel(model: LocalModelOption) {
-        prefs().edit().putString(KEY_LOCAL_MODEL_ID, model.id).apply()
+        val editor = prefs().edit().putString(KEY_LOCAL_MODEL_ID, model.id)
+        model.gguf?.let { editor.putString(GGUF_PREFIX + it.file, Json.encodeToString(it)) }
+        editor.apply()
+    }
+
+    internal fun ggufSettings(file: String): GgufConfig {
+        val raw = prefs().getString(GGUF_PREFIX + file, null)
+        return raw?.let { runCatching { Json.decodeFromString<GgufConfig>(it) }.getOrNull() }
+            ?.takeIf { it.file == file } ?: GgufConfig(file)
+    }
+
+    internal fun forgetGgufSettings(file: String) {
+        prefs().edit().remove(GGUF_PREFIX + file).apply()
     }
 
     // ===== User app overrides =====

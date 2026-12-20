@@ -12,10 +12,27 @@ plugins {
 }
 
 android {
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     namespace = "ai.closepaw"
     compileSdk = 36  // Required by Leap SDK 0.9.2 (depends on androidx.core:core-ktx:1.17.0)
 
     defaultConfig {
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (!providers.gradleProperty("arm64Only").isPresent) abiFilters += "x86_64"
+        }
+        externalNativeBuild {
+            cmake {
+                targets += "closepaw_gguf"
+                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DANDROID_STL=c++_static")
+            }
+        }
         applicationId = "ai.closepaw"
         // Required by LiquidAI Leap SDK for local inference.
         // If we need to support Android < 12, consider a cloud-only flavor.

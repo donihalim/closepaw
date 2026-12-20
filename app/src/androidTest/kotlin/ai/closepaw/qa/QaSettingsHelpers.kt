@@ -107,7 +107,6 @@ internal fun TestLlmAuthPage(
             selectedModel = selectedModel,
             onModelChange = onModelChange,
             modelCatalog = testModelCatalog(),
-            selectedLocalModel = selectedLocalModel,
             onLocalModelChange = onLocalModelChange,
             modelLoadingStatus = ModelLoadingStatus.Idle,
             openAiAuthUiState = openAiAuthUiState,

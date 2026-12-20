@@ -52,6 +52,8 @@ class AppSettingsState(
         private set
     var localModel by mutableStateOf<LocalModelOption>(AppSettingsStore.DEFAULT_LOCAL_MODEL)
         private set
+    val activeModel: String
+        get() = if (llmBackend == LLMBackendType.LOCAL) localModel.displayName else selectedModel
     var platformMode by mutableStateOf(AppSettingsStore.DEFAULT_PLATFORM_MODE)
         private set
     var traceEnabled by mutableStateOf(AppSettingsStore.DEFAULT_TRACE_ENABLED)

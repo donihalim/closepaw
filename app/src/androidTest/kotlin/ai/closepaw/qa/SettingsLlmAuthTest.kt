@@ -59,7 +59,6 @@ class SettingsLlmAuthTest {
                 selectedModel = selectedModel,
                 onModelChange = onModelChange,
                 modelCatalog = catalog(),
-                selectedLocalModel = "LFM2.5-1.2B-Instruct",
                 onLocalModelChange = {},
                 modelLoadingStatus = ModelLoadingStatus.Idle,
                 openAiAuthUiState = OpenAiAuthUiState.SignedOut,
@@ -183,21 +182,21 @@ class SettingsLlmAuthTest {
         compose.onAllNodesWithText("Sign in with OpenAI").assertCountEquals(0)
     }
 
-    @Test fun local_backend_falls_back_to_api_key_when_local_tab_hidden() {
+    @Test fun local_backend_shows_import_even_with_saved_oauth() {
         compose.setContent {
-            AuthPage(llmBackend = LLMBackendType.LOCAL)
+            AuthPage(llmBackend = LLMBackendType.LOCAL, selectedModel = "gpt-5.2-codex")
         }
 
-        compose.onAllNodesWithText("Local").assertCountEquals(0)
-        compose.onNodeWithText("OpenAI Key").assertExists()
+        compose.onNodeWithText("Local").assertExists()
+        compose.onNodeWithText("Import GGUF model").assertExists()
     }
 
-    @Test fun initial_auth_tab_local_falls_back_to_api_key_when_local_tab_hidden() {
+    @Test fun local_deep_link_shows_import() {
         compose.setContent {
             AuthPage(initialAuthTab = AuthMode.Local)
         }
 
-        compose.onAllNodesWithText("Local").assertCountEquals(0)
-        compose.onNodeWithText("OpenAI Key").assertExists()
+        compose.onNodeWithText("Local").assertExists()
+        compose.onNodeWithText("Import GGUF model").assertExists()
     }
 }
