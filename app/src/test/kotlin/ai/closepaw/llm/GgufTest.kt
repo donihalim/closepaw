@@ -62,7 +62,7 @@ class GgufTest {
             Json.encodeToString(config.toConfigSnapshot())
         ).toSessionConfig()
         assertThat(restored.llm.localConfig).isEqualTo(local)
-        val client = GgufClient(folder.root, cfg)
+        val client = GgufClient(cfg)
         val session = SessionLlmBootstrapper.localSession(restored.mainModel, local, client)
         assertThat(session.modelCatalog.size).isEqualTo(1)
         val entry = session.modelCatalog.resolve("glm-5")
@@ -105,12 +105,22 @@ class GgufTest {
         assumeTrue(!path.isNullOrBlank())
         val file = File(requireNotNull(path))
         val config = GgufConfig(file.name, temperature = 0f, context = 4096, output = 128)
-        val client = GgufClient(file.parentFile!!, config)
+        val runtime = GgufRuntime()
+        val client = GgufClient(config, runtime)
         fun user(text: String) = listOf(ResponseInputItem.ofEasyInputMessage(EasyInputMessage.builder()
             .role(EasyInputMessage.Role.USER).content(text).build()))
         try {
+            assertThat(client.isReady()).isFalse()
+            runtime.load(file.parentFile!!, config)
+            assertThat(client.isReady()).isTrue()
             val result = client.chatWithTools("Answer briefly.", user("What is the capital of France?"), emptyList())
             assertThat(result.textContent).contains("Paris")
+            runtime.unload(config)
+            assertThat(client.isReady()).isFalse()
+            val blocked = runCatching { client.chatWithTools("", user("Hello"), emptyList()) }
+            assertThat(blocked.exceptionOrNull()).isInstanceOf(IllegalStateException::class.java)
+            assertThat(file.isFile).isTrue()
+            runtime.load(file.parentFile!!, config)
             val events = client.chatWithToolsStreaming("Answer briefly.", user("Name three colors."), emptyList()).toList()
             assertThat(events.filterIsInstance<LLMStreamEvent.TextDelta>()).isNotEmpty()
             assertThat(events.last()).isEqualTo(LLMStreamEvent.Completed)
@@ -128,7 +138,9 @@ class GgufTest {
             assertThat(failure.exceptionOrNull()).isInstanceOf(ContextWindowExceededException::class.java)
         } finally {
             client.cleanup()
+            runtime.unload(config)
         }
         assertThat(client.isReady()).isFalse()
+        assertThat(runtime.state.value).isEqualTo(GgufRuntime.State.Unloaded)
     }
 }

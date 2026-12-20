@@ -8,7 +8,6 @@ import ai.closepaw.protocol.PlatformMode
 import ai.closepaw.session.SessionCoordinator
 import ai.closepaw.ui.settings.LlmAuthSettingsPage
 import ai.closepaw.ui.settings.LocalModelOption
-import ai.closepaw.ui.settings.ModelLoadingStatus
 import ai.closepaw.ui.settings.OpenAiAuthUiState
 import ai.closepaw.ui.settings.PermissionsAdvancedSettingsPage
 import ai.closepaw.ui.settings.SettingsSheet
@@ -59,7 +58,6 @@ internal fun TestSettingsSheet(
             modelCatalog = testModelCatalog(),
             selectedLocalModel = "LFM2.5-1.2B-Instruct",
             onLocalModelChange = {},
-            modelLoadingStatus = ModelLoadingStatus.Idle,
             perceptionMode = "accessibility_only",
             onPerceptionModeChange = {},
             debugMode = false,
@@ -108,7 +106,6 @@ internal fun TestLlmAuthPage(
             onModelChange = onModelChange,
             modelCatalog = testModelCatalog(),
             onLocalModelChange = onLocalModelChange,
-            modelLoadingStatus = ModelLoadingStatus.Idle,
             openAiAuthUiState = openAiAuthUiState,
             onStartOAuth = onStartOAuth,
             onCancelOAuth = {},

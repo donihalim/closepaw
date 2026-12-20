@@ -1,6 +1,8 @@
 package ai.closepaw.ui.settings
 
 import ai.closepaw.app.AppSettingsStore
+import ai.closepaw.llm.GgufConfig
+import ai.closepaw.llm.GgufRuntime
 import ai.closepaw.llm.GgufFiles
 import ai.closepaw.llm.GgufModel
 import ai.closepaw.llm.GgufVariant
@@ -20,7 +22,12 @@ import kotlinx.coroutines.withContext
 
 /** One transfer at a time, retained when switching tabs or rotating the phone. */
 internal class GgufLibraryViewModel(app: Application) : AndroidViewModel(app) {
-    private val library = GgufFiles(File(app.noBackupFilesDir, "gguf"))
+    private val directory = File(app.noBackupFilesDir, "gguf")
+    private val library = GgufFiles(directory)
+    private val runtime = GgufRuntime.shared
+    val runtimeState = runtime.state
+    var changingModel by mutableStateOf(false)
+        private set
     private var job: Job? = null
     var catalog by mutableStateOf(emptyList<GgufModel>())
         private set
@@ -35,7 +42,28 @@ internal class GgufLibraryViewModel(app: Application) : AndroidViewModel(app) {
     var justAdded by mutableStateOf<String?>(null)
         private set
 
-    data class Transfer(val label: String, val total: Long?, val bytes: Long = 0L)
+    data class Transfer(val label: String, val total: Long?, val repo: String? = null, val bytes: Long = 0L)
+
+    fun load(config: GgufConfig) = changeModel { runtime.load(directory, config) }
+
+    fun unload(config: GgufConfig) = changeModel { runtime.unload(config) }
+
+    private fun changeModel(action: suspend () -> Unit) {
+        if (changingModel) return
+        viewModelScope.launch {
+            changingModel = true
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Runtime failures stay visible across tab changes.
+                if (runtimeState.value !is GgufRuntime.State.Failed) error = e.message
+            } finally {
+                changingModel = false
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -55,7 +83,7 @@ internal class GgufLibraryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun download(model: GgufModel, variant: GgufVariant) =
-        start(Transfer("${model.name} · ${variant.quantization}", variant.bytes)) {
+        start(Transfer("${model.name} · ${variant.quantization}", variant.bytes, model.repo)) {
             library.download(model, variant, it)
         }
 
@@ -90,6 +118,7 @@ internal class GgufLibraryViewModel(app: Application) : AndroidViewModel(app) {
     fun cancel() { job?.cancel() }
 
     fun remove(name: String) {
+        if (changingModel || (runtimeState.value as? GgufRuntime.State.Loaded)?.config?.file == name) return
         viewModelScope.launch {
             try {
                 library.delete(name)

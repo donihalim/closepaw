@@ -3,8 +3,9 @@ package ai.closepaw.qa
 import ai.closepaw.llm.AuthMode
 import ai.closepaw.llm.ModelCatalog
 import ai.closepaw.protocol.LLMBackendType
+import ai.closepaw.ui.settings.GgufLibraryViewModel
+import ai.closepaw.ui.settings.TransferRow
 import ai.closepaw.ui.settings.LlmAuthSettingsPage
-import ai.closepaw.ui.settings.ModelLoadingStatus
 import ai.closepaw.ui.settings.OpenAiAuthUiState
 import ai.closepaw.ui.theme.ClosePawTheme
 import androidx.compose.runtime.Composable
@@ -62,7 +63,6 @@ class SettingsLlmAuthTest {
                 onModelChange = onModelChange,
                 modelCatalog = catalog(),
                 onLocalModelChange = {},
-                modelLoadingStatus = ModelLoadingStatus.Idle,
                 openAiAuthUiState = OpenAiAuthUiState.SignedOut,
                 onStartOAuth = onStartOAuth,
                 onCancelOAuth = {},
@@ -191,6 +191,19 @@ class SettingsLlmAuthTest {
 
         compose.onNodeWithText("Local").assertExists()
         compose.onNodeWithText("Import GGUF model").assertExists()
+        compose.onAllNodesWithText("Liquid LFM", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun download_row_shows_variant_bytes_percent_and_cancel() {
+        var cancelled = false
+        val transfer = GgufLibraryViewModel.Transfer(
+            "Gemma 3 1B · Q4_K_M", 806_100_000L, "unsloth/gemma-3-1b-it-GGUF", 62_300_000L
+        )
+        compose.setContent { ClosePawTheme { TransferRow(transfer) { cancelled = true } } }
+        compose.onNodeWithText("Gemma 3 1B · Q4_K_M").assertExists()
+        compose.onNodeWithText("62.3 MB of 806.1 MB · 7%").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(true, cancelled)
     }
 
     @Test fun local_catalog_search_and_variant_choice_do_not_change_backend() {

@@ -98,7 +98,6 @@ internal fun LlmAuthSettingsPage(
     modelCatalog: ModelCatalog,
     gguf: ai.closepaw.llm.GgufConfig? = null,
     onLocalModelChange: (LocalModelOption) -> Unit,
-    modelLoadingStatus: ModelLoadingStatus,
     openAiAuthUiState: OpenAiAuthUiState,
     onStartOAuth: () -> Unit,
     onCancelOAuth: () -> Unit,
@@ -226,7 +225,6 @@ internal fun LlmAuthSettingsPage(
                     saved = gguf,
                     enabled = llmBackend == LLMBackendType.LOCAL,
                     onLocalModelChange = { commitLocal { onLocalModelChange(it) } },
-                    modelLoadingStatus = modelLoadingStatus
                 )
             }
             Fleuron()

@@ -2,6 +2,7 @@ package ai.closepaw.ui.settings
 
 import ai.closepaw.app.AppSettingsStore
 import ai.closepaw.llm.GgufConfig
+import ai.closepaw.llm.GgufRuntime
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,7 +34,6 @@ internal fun LocalTabContent(
     saved: GgufConfig?,
     enabled: Boolean,
     onLocalModelChange: (LocalModelOption) -> Unit,
-    modelLoadingStatus: ModelLoadingStatus,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current as ViewModelStoreOwner
@@ -52,36 +51,43 @@ internal fun LocalTabContent(
         val limit = minOf(config.context, contextLimit(config.file))
         return config.copy(context = limit, output = minOf(config.output, limit / 2))
     }
+    val runtime by library.runtimeState.collectAsState()
+    val loaded = runtime as? GgufRuntime.State.Loaded
+    val busy = library.changingModel || loaded?.generating == true
+    var seed by remember(draft?.file, draft?.seed) { mutableStateOf(draft?.seed?.toString() ?: "-1") }
+    val validSeed = (seed.toIntOrNull() ?: -2) >= -1
+    fun configFor(name: String) = limitContext(settings.ggufSettings(name))
+    fun load(config: GgufConfig) {
+        if (busy) return
+        draft = config
+        onLocalModelChange(LocalModelOption.imported(config))
+        library.load(config)
+    }
     LocalModelPicker(
         library = library,
         selected = draft?.file,
         saved = saved?.file,
         onSelect = { name ->
-            if (draft?.file != name) draft = limitContext(settings.ggufSettings(name))
+            if (draft?.file != name) draft = configFor(name)
         },
         onRemove = { remove = it },
+        runtime = runtime,
+        canChange = { file -> !busy && (file != draft?.file || validSeed || loaded?.config?.file == file) },
+        onLoad = { file ->
+            val current = draft?.takeIf { it.file == file }
+            load(current?.copy(seed = seed.toInt()) ?: configFor(file))
+        },
+        onUnload = { loaded?.let { library.unload(it.config) } },
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        library.transfer?.let { transfer ->
-            Text(transfer.label, style = MaterialTheme.typography.labelLarge)
-            if (transfer.total != null) {
-                val progress = transfer.bytes.toFloat() / transfer.total
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                Text("${formatModelSize(transfer.bytes)} of ${formatModelSize(transfer.total)} · ${(progress * 100).toInt()}%")
-            } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(formatModelSize(transfer.bytes))
-            }
-            TextButton(onClick = library::cancel) { Text("Cancel") }
+        (runtime as? GgufRuntime.State.Failed)?.let {
+            Text("${it.config.displayName} · ${it.message}", color = MaterialTheme.colorScheme.error)
         }
         library.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         OutlinedButton(
             onClick = { picker.launch(arrayOf("*/*")) },
             enabled = library.ready && library.transfer == null,
         ) { Text("Import GGUF model") }
-        if (enabled && (saved == null || saved.file != draft?.file)) {
-            Text("In use · ${saved?.displayName ?: "Liquid LFM"}", color = MaterialTheme.colorScheme.primary)
-        }
         draft?.let { config ->
             val title = library.catalog.modelFor(config.file)?.let { model ->
                 val variant = model.variants.first { it.localName == config.file }
@@ -101,8 +107,6 @@ internal fun LocalTabContent(
             TextButton(onClick = { advanced = !advanced }) {
                 Text(if (advanced) "Hide advanced settings" else "Sampling and runtime settings")
             }
-            var seed by remember(config.file, config.seed) { mutableStateOf(config.seed.toString()) }
-            val validSeed = (seed.toIntOrNull() ?: -2) >= -1
             if (advanced) {
                 TuningSlider("Top K", config.topK.toFloat(), 0f..200f, true) { draft = config.copy(topK = it.toInt()) }
                 TuningSlider("Top P", config.topP, 0.01f..1f) { draft = config.copy(topP = it) }
@@ -124,17 +128,21 @@ internal fun LocalTabContent(
             }
             val available = config.file in files
             if (library.ready && !available) Text("Select an available model.", color = MaterialTheme.colorScheme.error)
-            val selected = enabled && saved == config && seed.toIntOrNull() == config.seed
-            Button(
-                enabled = available && validSeed && library.transfer == null && !selected,
-                onClick = { onLocalModelChange(LocalModelOption.imported(config.copy(seed = seed.toInt()))) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (selected) "Selected for new sessions" else "Use local model") }
-            Text("Start a new session after changing settings. Use the original settings to resume a saved session.", style = MaterialTheme.typography.bodySmall)
-        }
-        ModelLoadingStatusIndicator(status = modelLoadingStatus)
-        TextButton(onClick = { onLocalModelChange(AVAILABLE_LOCAL_MODELS.first()) }, enabled = library.transfer == null) {
-            Text("Download and use Liquid LFM instead")
+            val applied = enabled && saved == config && seed.toIntOrNull() == config.seed
+            if (!applied || loaded?.config != config) {
+                Button(
+                    enabled = available && validSeed && !busy,
+                    onClick = { load(config.copy(seed = seed.toInt())) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(when {
+                        loaded?.config?.file != config.file -> "Load model"
+                        loaded.config == config && seed.toIntOrNull() == config.seed -> "Use loaded model"
+                        else -> "Apply and reload"
+                    })
+                }
+            }
+            Text("Unload frees memory and keeps your file and settings. Start a new session after changing models or settings.", style = MaterialTheme.typography.bodySmall)
         }
     }
     remove?.let { name ->

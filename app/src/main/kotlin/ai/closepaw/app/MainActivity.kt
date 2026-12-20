@@ -31,8 +31,7 @@ import ai.closepaw.history.SessionHistoryManager
 import ai.closepaw.history.model.SessionInfo
 import ai.closepaw.history.model.isReloadable
 import ai.closepaw.history.storage.SessionStorage
-import ai.closepaw.llm.LFMLLMClient
-import ai.closepaw.llm.GgufClient
+import ai.closepaw.llm.GgufRuntime
 import ai.closepaw.llm.LLMProvider
 import ai.closepaw.llm.LocalLLMConfig
 import ai.closepaw.llm.ModelCatalog
@@ -59,7 +58,6 @@ import ai.closepaw.tool.AppClassifierHolder
 import ai.closepaw.ui.chat.ChatViewModel
 import ai.closepaw.ui.onboarding.OnboardingScreen
 import ai.closepaw.ui.overlay.visualizer.ActionVisualizerManager
-import ai.closepaw.ui.settings.ModelLoadingStatus
 import ai.closepaw.ui.theme.ClosePawTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,7 +105,6 @@ class MainActivity : ComponentActivity() {
     }
     private lateinit var settingsState: AppSettingsState
     private lateinit var modelCatalogRepo: ModelCatalogRepository
-    private lateinit var modelLoadingStatusHolder: ModelLoadingStatusHolder
     private var pendingTraceEnabled: Boolean? = null
     private var pendingTraceRunId: String? = null
     private var pendingExcludedTools: Set<String> = emptySet()
@@ -161,7 +158,6 @@ class MainActivity : ComponentActivity() {
         settingsState = AppSettingsState.create(applicationContext)
         settingsState.load()
         modelCatalogRepo = ModelCatalogRepositoryHolder.get(applicationContext)
-        modelLoadingStatusHolder = ModelLoadingStatusHolder(applicationContext, lifecycleScope, settingsState)
 
         // Onboarding: migrate + check completion
         onboardingStore = OnboardingStore(applicationContext)
@@ -198,7 +194,18 @@ class MainActivity : ComponentActivity() {
                 ChatViewModel(
                         sessionProvider = { coordinator.currentSession },
                         sessionHistoryManager = sessionHistoryManager,
-                        onSessionNeeded = { text -> ensureSessionAndSend(text) }
+                        onSessionNeeded = { text -> ensureSessionAndSend(text) },
+                        canSendToSession = { session ->
+                            val llm = session.getServices().config.llm
+                            validateLocalModel() && when {
+                                settingsState.llmBackend != LLMBackendType.LOCAL && llm.backendType != LLMBackendType.LOCAL -> true
+                                llm.backendType == settingsState.llmBackend && llm.localConfig?.gguf == settingsState.localModel.gguf -> true
+                                else -> {
+                                    Toast.makeText(this, "Start a new session to switch models.", Toast.LENGTH_LONG).show()
+                                    false
+                                }
+                            }
+                        }
                 )
 
         setContent {
@@ -259,7 +266,6 @@ class MainActivity : ComponentActivity() {
                 MainActivityContent(
                     viewModel = viewModel,
                     settingsState = settingsState,
-                    modelLoadingStatusHolder = modelLoadingStatusHolder,
                     modelCatalog = catalogSnapshot,
                     showSettings = showSettings,
                     onShowSettingsChange = {
@@ -399,7 +405,6 @@ class MainActivity : ComponentActivity() {
             val applyResult = applyIntentPayloadToSettings(
                 payload = payload,
                 settingsState = settingsState,
-                modelLoadingStatusHolder = modelLoadingStatusHolder,
                 authStore = authStore,
                 isDebugBuild = BuildConfig.DEBUG,
                 currentPendingTraceEnabled = pendingTraceEnabled,
@@ -498,7 +503,7 @@ class MainActivity : ComponentActivity() {
             text: String,
             launchPolicy: SessionLaunchPolicy = SessionLaunchPolicy.AUTO
     ) {
-        if (!validateCloudKeysForSelectedModels()) return
+        if (!validateLocalModel() || !validateCloudKeysForSelectedModels()) return
 
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Please grant Overlay permission", Toast.LENGTH_LONG).show()
@@ -576,11 +581,6 @@ class MainActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to create session", e)
-                if (settingsState.llmBackend == LLMBackendType.LOCAL) {
-                    modelLoadingStatusHolder.update(
-                            ModelLoadingStatus.Error(e.message ?: "Unknown error")
-                    )
-                }
                 val errMsg = e.message ?: "Unknown error"
                 val deepLink = when (e) {
                     is ai.closepaw.auth.MissingCredential,
@@ -729,10 +729,6 @@ class MainActivity : ComponentActivity() {
                     )
                 } else null
 
-        if (settingsState.llmBackend == LLMBackendType.LOCAL) {
-            modelLoadingStatusHolder.update(ModelLoadingStatus.Loading)
-        }
-
         val sessionConfig =
                 SessionConfig(
                         approvalMode = pendingApprovalMode ?: settingsState.approvalMode,
@@ -770,26 +766,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-        if (settingsState.llmBackend == LLMBackendType.LOCAL) {
-            when (val localClient = session.getServices().llmClient) {
-                is GgufClient -> {
-                    try {
-                        localClient.loadModel()
-                        modelLoadingStatusHolder.update(ModelLoadingStatus.Ready)
-                    } catch (e: Exception) {
-                        withContext(kotlinx.coroutines.NonCancellable) {
-                            session.submit(ai.closepaw.protocol.Op.Shutdown)
-                        }
-                        throw e
-                    }
-                }
-                is LFMLLMClient -> localClient.loadModel { state ->
-                    modelLoadingStatusHolder.update(state.toUiStatus())
-                }
-                else -> error("Local LLM client unavailable")
-            }
-        }
-
         return session
     }
 
@@ -812,6 +788,19 @@ class MainActivity : ComponentActivity() {
                 }
         pendingGoalRunnable = runnable
         window.decorView.postDelayed(runnable, delayMs)
+    }
+
+    private fun validateLocalModel(): Boolean {
+        if (settingsState.llmBackend != LLMBackendType.LOCAL) return true
+        val config = settingsState.localModel.gguf
+        if (config != null && GgufRuntime.shared.isLoaded(config)) return true
+        Toast.makeText(this, "Load a local model before sending a message.", Toast.LENGTH_LONG).show()
+        pendingSettingsDeepLink = ai.closepaw.ui.chat.SettingsDeepLink(
+            page = ai.closepaw.ui.chat.SettingsPage.LLM_AUTH,
+            authTab = ai.closepaw.llm.AuthMode.Local,
+        )
+        showSettings = true
+        return false
     }
 
     private fun validateCloudKeysForSelectedModels(): Boolean {

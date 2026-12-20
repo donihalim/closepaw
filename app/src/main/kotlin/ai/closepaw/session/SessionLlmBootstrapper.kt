@@ -9,7 +9,6 @@ import ai.closepaw.llm.LFMLLMClient
 import ai.closepaw.llm.GgufClient
 import ai.closepaw.llm.ApiType
 import ai.closepaw.llm.ModelEntry
-import java.io.File
 import ai.closepaw.llm.LLMClient
 import ai.closepaw.llm.LLMClientFactory
 import ai.closepaw.llm.LLMProvider
@@ -40,7 +39,7 @@ internal object SessionLlmBootstrapper {
         val backend = config.llm.backendType
         if (backend == LLMBackendType.LOCAL) {
             val local = config.llm.localConfig ?: LocalLLMConfig()
-            val client = local.gguf?.let { GgufClient(File(context.noBackupFilesDir, "gguf"), it) }
+            val client = local.gguf?.let { GgufClient(it) }
                 ?: LFMLLMClient(context, local)
             return localSession(config.mainModel, local, client)
         }

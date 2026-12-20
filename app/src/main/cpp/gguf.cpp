@@ -29,7 +29,7 @@ struct Generation {
     common_chat_input pending;
 };
 
-// A session owns a single handle. Kotlin serializes access (including release).
+// The model library owns one handle. Kotlin serializes generation and release.
 struct Engine {
     llama_model_ptr model;
     llama_context_ptr ctx;
@@ -66,7 +66,20 @@ struct Engine {
         llama_memory_clear(llama_get_memory(ctx.get()), true);
         common_chat_templates_inputs inputs;
         inputs.enable_thinking = false;
-        inputs.messages = common_chat_msgs_parse_oaicompat(request.at("messages"));
+        // ClosePaw sends the goal, memory and screen observation as separate
+        // user items. Strict templates (e.g. Gemma 3) require alternating turns.
+        // Combine adjacent plain text only, preserving each tool call and result.
+        for (auto &msg : common_chat_msgs_parse_oaicompat(request.at("messages"))) {
+            if (!inputs.messages.empty() && msg.role != "tool") {
+                auto &last = inputs.messages.back();
+                if (last.role == msg.role && last.tool_calls.empty() && msg.tool_calls.empty() &&
+                    last.content_parts.empty() && msg.content_parts.empty()) {
+                    last.content += "\n\n" + msg.content;
+                    continue;
+                }
+            }
+            inputs.messages.push_back(std::move(msg));
+        }
         inputs.tools = common_chat_tools_parse_oaicompat(request.at("tools"));
         auto next = std::make_unique<Generation>();
         const auto *vocab = llama_model_get_vocab(model.get());

@@ -120,7 +120,7 @@ private fun llmSubtitle(
     selectedLocalModel: String,
     modelCatalog: ModelCatalog,
 ): String = if (llmBackend == LLMBackendType.LOCAL) {
-    AVAILABLE_LOCAL_MODELS.find { it.id == selectedLocalModel }?.displayName ?: selectedLocalModel
+    if (AVAILABLE_LOCAL_MODELS.any { it.id == selectedLocalModel }) "Choose a local model" else selectedLocalModel
 } else {
     val modelName = modelOptions.find { it.first == selectedModel }?.second ?: selectedModel
     val mode = modelCatalog.resolveOrNull(selectedModel)?.provider?.mode

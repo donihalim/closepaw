@@ -185,7 +185,8 @@ internal fun appendStartupFailureMessages(
 class ChatViewModel(
         private val sessionProvider: () -> AgentSession?,
         private val sessionHistoryManager: SessionHistoryManager? = null,
-        private val onSessionNeeded: ((String) -> Unit)? = null
+        private val onSessionNeeded: ((String) -> Unit)? = null,
+        private val canSendToSession: (AgentSession) -> Boolean = { true }
 ) : ViewModel() {
 
     companion object {
@@ -292,6 +293,7 @@ class ChatViewModel(
     fun sendMessage(text: String) {
         val session = sessionProvider()
         if (session != null && session.state.value != SessionState.Shutdown) {
+            if (!canSendToSession(session)) return
             viewModelScope.launch { session.submit(Op.UserInput(text)) }
         } else {
             // No session - request one to be created

@@ -3,17 +3,13 @@ package ai.closepaw.llm
 import com.openai.models.responses.EasyInputMessage
 import com.openai.models.responses.FunctionTool
 import com.openai.models.responses.ResponseInputItem
-import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,28 +23,16 @@ internal object GgufNative {
 }
 
 internal class GgufClient(
-    private val directory: File,
     private val config: GgufConfig,
+    private val runtime: GgufRuntime = GgufRuntime.shared,
 ) : LLMClient() {
-    private val lock = Mutex()
-    @Volatile private var handle = 0L
-    private var closed = false
+    @Volatile private var closed = false
 
-    private fun loadLocked() {
-        check(!closed) { "Local session closed" }
-        if (handle == 0L) handle = GgufNative.open(config.nativeOptions(directory))
-    }
+    override fun isReady() = !closed && runtime.isLoaded(config)
 
-    suspend fun loadModel() = withContext(Dispatchers.IO) { lock.withLock { loadLocked() } }
-
-    override fun isReady() = handle != 0L
-
-    override suspend fun cleanup() = withContext(NonCancellable + Dispatchers.IO) {
-        lock.withLock {
-            if (handle != 0L) GgufNative.close(handle)
-            handle = 0L
-            closed = true
-        }
+    override suspend fun cleanup() {
+        // The library owns the engine across session shutdown and history reload.
+        closed = true
     }
 
     override suspend fun chatWithTools(
@@ -73,8 +57,8 @@ internal class GgufClient(
     private suspend fun generate(
         system: String, items: List<ResponseInputItem>, tools: List<FunctionTool>,
         maxOutput: Long?, id: String, delta: suspend (String) -> Unit,
-    ): ResponsesResult = lock.withLock {
-        loadLocked() // Resumed sessions don't go through the activity's loading indicator.
+    ): ResponsesResult = runtime.withModel(config) { handle ->
+        check(!closed) { "Local session closed" }
         val limit = (maxOutput ?: config.output.toLong()).coerceIn(1L, config.output.toLong()).toInt()
         val request = GgufChat.request(system, items, tools, limit)
         try {

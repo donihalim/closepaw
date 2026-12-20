@@ -37,11 +37,3 @@ data class LocalModelOption(
         )
     }
 }
-
-sealed interface ModelLoadingStatus {
-    data object Idle : ModelLoadingStatus
-    data class Downloading(val progress: Float) : ModelLoadingStatus
-    data object Loading : ModelLoadingStatus
-    data object Ready : ModelLoadingStatus
-    data class Error(val message: String) : ModelLoadingStatus
-}

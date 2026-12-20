@@ -52,6 +52,15 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun unloadedSessionDoesNotReceiveUserInput() = runTest {
+        val session = fakeSession()
+        val vm = ChatViewModel(sessionProvider = { session }, canSendToSession = { false })
+        vm.sendMessage("Hello")
+        advanceUntilIdle()
+        coVerify(exactly = 0) { session.submit(any()) }
+    }
+
+    @Test
     fun `startEventCollection subscribes to events and feeds reducer`() = runTest {
         val events =
             MutableSharedFlow<ai.closepaw.protocol.AgentEvent>(
